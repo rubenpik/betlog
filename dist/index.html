@@ -48,18 +48,18 @@ dialog{width:min(94%,520px);max-height:88dvh;overflow:auto;background:var(--pane
 #entries .entry{border:1px solid var(--line);border-left:9px solid var(--line);border-radius:18px;background:var(--panel);padding:15px;margin-bottom:12px;box-shadow:var(--shadow);grid-template-columns:minmax(0,1fr) auto}
 #entries .entry.win{border-left-color:#00624f}
 :root[data-theme="dark"] #entries .entry.win{border-left-color:#008b73}
-#entries .entry.loss{border-left-color:#ff8c80}
+#entries .entry.loss{border-left-color:#ff424f}
 .entry-title{display:flex;align-items:flex-start;gap:8px;min-width:0;font-size:17px}
 .entry-sport{font-size:21px;line-height:1.2;flex:none}
 .entry-title strong{min-width:0}
 .entry-outcome{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
 .entry-outcome .tag{font-size:15px;font-weight:900;padding:6px 9px;white-space:nowrap;letter-spacing:.15px}
 .entry-outcome .tag.win,#entries .btn.success{background:#00624f;color:#fff;border:2px solid #00624f}
-.entry-outcome .tag.loss,#entries .btn.loss{background:#ffd0c7;color:#791d2a;border:2px solid #a41e36}
+.entry-outcome .tag.loss,#entries .btn.loss{background:#ff626b;color:#39090f;border:2px solid #c52236}
 .entry-profit{font-size:18px;font-weight:850;white-space:nowrap}
 @media(max-width:360px){#entries .entry{padding:12px;gap:8px}.entry-outcome .tag{font-size:12px;padding:5px 7px}.entry-profit{font-size:16px}}
 </style></head><body><main>
-<header><div class="brand">Bet<span>Log</span><span class="app-version" aria-label="Versione 1.0.3">v1.0.3</span></div></header>
+<header><div class="brand">Bet<span>Log</span><span class="app-version" aria-label="Versione 1.0.4">v1.0.4</span></div></header>
 <nav class="tabs" aria-label="Navigazione"><button data-tab="dashboard" class="active"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-5m5 5V7m5 9v-9"/></svg>Statistiche</button><button data-tab="journal"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Scommesse</button><button data-tab="cycles"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h4v-5h5V8h7M16 4l4 4-4 4"/></svg>Progressioni</button><button data-tab="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-.8 2.4-2.2 1L3.5 6l-1 3 2 1.5v3L2.5 15l1 3 2.5-.4 2.2 1L9 21h6l.8-2.4 2.2-1 2.5.4 1-3-2-1.5v-3L21.5 9l-1-3-2.5.4-2.2-1L15 3Z"/></svg>Impostazioni</button></nav><button id="fab" class="fab" onclick="openBet()" aria-label="Nuova scommessa">＋</button>
 <section id="dashboard" class="section active"><div class="row"><div><h1>Le tue statistiche</h1><p class="muted">Tieni sotto controllo risultati e spesa.</p></div></div><div class="toolbar"><select id="period" aria-label="Periodo"><option value="all">Tutto lo storico</option><option value="today">Oggi</option><option value="7">Ultimi 7 giorni</option><option value="30">Ultimi 30 giorni</option><option value="month">Questo mese</option></select><select id="sportFilter" aria-label="Sport"><option value="all">Tutti gli sport</option></select></div><div id="dash"></div></section>
 <section id="journal" class="section"><div class="row"><div><h1>Scommesse</h1><p class="muted">Registra e aggiorna gli esiti in pochi tocchi.</p></div></div><div class="toolbar"><select id="statusFilter" aria-label="Esito"><option value="all">Tutti gli esiti</option><option value="pending">In attesa</option><option value="win">Vinte</option><option value="loss">Perse</option><option value="void">Annullate</option></select><input id="search" placeholder="Cerca evento, sport o mercato" style="flex:2;min-width:170px" aria-label="Cerca scommesse"></div><div class="panel" id="entries"></div></section>
