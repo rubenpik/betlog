@@ -26,11 +26,18 @@ $('bOddsMinus').onclick=()=>changeOdds('bOdds',-1,101,100000000);
 $('bOddsPlus').onclick=()=>changeOdds('bOdds',1,101,100000000);
 $('cOddsMinus').onclick=()=>changeOdds('cOdds',-10,110,100000);
 $('cOddsPlus').onclick=()=>changeOdds('cOdds',10,110,100000);
-function adjustStake(delta){const el=$('bStake'),v=decimal(el.value||el.dataset.previous||'5'),cents=Number.isFinite(v)&&v>0?Math.round(v*100):500;const next=cents+delta;if(next<1||next>100000000)return;el.value=oddsText(next/100);el.dataset.previous=el.value;updateStakeButtons()}
-function updateStakeButtons(){const v=decimal($('bStake').value||$('bStake').dataset.previous||'5');$('bStakeMinus').disabled=!(v>5);$('bStakePlus').disabled=v>999995}
-$('bStakeMinus').onclick=()=>adjustStake(-500);
-$('bStakePlus').onclick=()=>adjustStake(500);
-function editableNumber(field,min){const el=$(field);el.onfocus=()=>{el.dataset.previous=el.value;el.value=''};el.onblur=()=>{if(!el.value.trim())el.value=el.dataset.previous||'';const v=decimal(el.value);if(Number.isFinite(v)&&v>=min&&v<=1000000)el.value=oddsText(v);el.dataset.previous=el.value;if(field==='bStake')updateStakeButtons()};}
+const stakeText=n=>Number(n).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1').replace('.',',');
+function stakeCents(){const el=$('bStake'),v=decimal(el.value||el.dataset.previous||'5');return Number.isFinite(v)&&v>0?Math.min(100000000,Math.round(v*100)):500}
+function stakeNext(cents,direction){
+ if(direction>0)return cents<1000?Math.min(1000,cents+100):Math.min(100000000,cents+500);
+ if(cents>1000)return Math.max(1000,cents-500);
+ return cents<=100?cents:Math.max(100,cents-100);
+}
+function adjustStake(direction){const el=$('bStake'),cents=stakeCents(),next=stakeNext(cents,direction);if(next===cents)return;el.value=stakeText(next/100);el.dataset.previous=el.value;updateStakeButtons()}
+function updateStakeButtons(){const cents=stakeCents();for(const [id,direction,label] of [['bStakeMinus',-1,'Diminuisci'],['bStakePlus',1,'Aumenta']]){const btn=$(id),next=stakeNext(cents,direction);btn.disabled=next===cents;btn.setAttribute('aria-label',label+' importo di '+stakeText(Math.abs(next-cents)/100)+' euro')}}
+$('bStakeMinus').onclick=()=>adjustStake(-1);
+$('bStakePlus').onclick=()=>adjustStake(1);
+function editableNumber(field,min){const el=$(field);el.onfocus=()=>{el.dataset.previous=el.value;el.value=''};el.onblur=()=>{if(!el.value.trim())el.value=el.dataset.previous||'';const v=decimal(el.value);if(Number.isFinite(v)&&v>=min&&v<=1000000)el.value=field==='bStake'?stakeText(v):oddsText(v);el.dataset.previous=el.value;if(field==='bStake')updateStakeButtons()};}
 editableNumber('bOdds',1.01);editableNumber('bStake',.01);
 $('bStake').oninput=updateStakeButtons;
 $('todayBtn').onclick=()=>$('bDate').value=dateLocal();
@@ -44,7 +51,7 @@ function persist(){try{localStorage.setItem('betlog-v1',JSON.stringify(data));re
 function save(msg){const ok=persist();renderAll();if(ok&&msg)notify(msg);if(ok&&typeof scheduleSync==='function')scheduleSync()}
 function show(tab){document.querySelectorAll('.section').forEach(e=>e.classList.toggle('active',e.id===tab));document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('active',e.dataset.tab===tab));$('fab').hidden=tab==='settings';window.scrollTo(0,0)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
-function openBet(b=null){editing=b?.id||null;$('modalTitle').textContent=b?'Modifica scommessa':'Nuova scommessa';$('bName').value=b?.name||'';$('bDate').value=b?.date||dateLocal();$('bSport').value=b?.sport||'Calcio';$('bMarket').value=b?.market||'Doppia chance';$('bOdds').value=oddsText(b?.odds??2);$('bOdds').dataset.previous=$('bOdds').value;$('bStake').value=oddsText(b?.stake??5);$('bStake').dataset.previous=$('bStake').value;updateStakeButtons();$('bStatus').value=b?.status||'pending';$('betDialog').showModal()}
+function openBet(b=null){editing=b?.id||null;$('modalTitle').textContent=b?'Modifica scommessa':'Nuova scommessa';$('bName').value=b?.name||'';$('bDate').value=b?.date||dateLocal();$('bSport').value=b?.sport||'Calcio';$('bMarket').value=b?.market||'Doppia chance';$('bOdds').value=oddsText(b?.odds??2);$('bOdds').dataset.previous=$('bOdds').value;$('bStake').value=stakeText(b?.stake??5);$('bStake').dataset.previous=$('bStake').value;updateStakeButtons();$('bStatus').value=b?.status||'pending';$('betDialog').showModal()}
 $('betForm').onsubmit=e=>{e.preventDefault();const b={id:editing||id(),name:$('bName').value.trim(),date:$('bDate').value,sport:$('bSport').value,market:$('bMarket').value,marketDetail:editing?(data.bets.find(x=>x.id===editing)?.marketDetail||''):'',odds:decimal($('bOdds').value),stake:decimal($('bStake').value),status:$('bStatus').value,created:Date.now()};if(!b.name)return notify('Inserisci il nome dell’evento');if(!num(b.odds,1.01,1000000)||!num(b.stake,.01,1000000))return notify('Inserisci una quota almeno 1,01 e un importo valido.');if(editing){const i=data.bets.findIndex(x=>x.id===editing);if(i<0){notify('La scommessa non è più presente.');$('betDialog').close();return}b.created=data.bets[i].created;data.bets[i]=b}else data.bets.push(b);$('betDialog').close();save('Scommessa salvata')};
 function profit(b){return b.status==='win'?round(b.stake*(b.odds-1)):b.status==='loss'?-b.stake:0}
 const sorted=bs=>[...bs].sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created);
