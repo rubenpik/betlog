@@ -165,13 +165,44 @@ function sportRows(bs){const rows=sports.map(s=>({s,a:analytics(bs.filter(b=>b.s
 function marketRows(bs){const rows=markets.map(s=>({s,a:analytics(bs.filter(b=>b.market===s)),n:bs.filter(b=>b.market===s).length})).filter(x=>x.n).sort((a,b)=>(b.a.settled.length?b.a.wins.length/b.a.settled.length:-1)-(a.a.settled.length?a.a.wins.length/a.a.settled.length:-1));return rows.length?'<div class="tablewrap"><table><thead><tr><th>Mercato</th><th>V / P</th><th>Vinte %</th><th>Netto</th><th>ROI</th></tr></thead><tbody>'+rows.map(({s,a})=>'<tr><td>'+esc(s)+'</td><td>'+a.wins.length+' / '+a.losses.length+'</td><td>'+(a.settled.length?pct(a.wins.length/a.settled.length*100):'—')+'</td><td class="'+cls(a.p)+'">'+money(a.p)+'</td><td>'+(a.turnover?pct(a.p/a.turnover*100):'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Nessun dato ancora.</div>'}
 function setStatus(key,status){const b=data.bets.find(x=>x.id===key);if(!b)return;b.status=status;save('Esito aggiornato')}
 function deleteBet(key){if(confirm('Eliminare questa scommessa?')){data.bets=data.bets.filter(b=>b.id!==key);save('Scommessa eliminata')}}
+function countdownText(target,now=Date.now()){
+ const remaining=target-now;
+ if(!Number.isFinite(remaining))return '';
+ if(remaining<=0)return 'Orario trascorso';
+ const minutes=Math.floor(remaining/60000);
+ if(minutes===0)return '< 1 min';
+ if(minutes<60)return minutes+' min';
+ return Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
+}
+function eventScheduleHTML(b,marketShort){
+ const timed=validEventTime(b.time),datetime=b.date+'T'+b.time,stamp=timed?new Date(datetime).getTime():NaN,now=Date.now(),counting=b.status==='pending'&&Number.isFinite(stamp);
+ const market=b.market?' · <abbr title="'+esc(b.market)+'" aria-label="'+esc(b.market)+'">'+esc(marketShort)+'</abbr>':'';
+ if(counting){
+  return '<span class="event-countdown'+(stamp<=now?' elapsed':'')+'" role="timer" data-countdown="'+esc(datetime)+'">'+esc(countdownText(stamp,now))+'</span><span class="entry-schedule"><time datetime="'+esc(b.date)+'">'+esc(dateDisplay(b.date).slice(0,6)+b.date.slice(2,4))+'</time> · <time datetime="'+esc(datetime)+'">'+esc(b.time)+'</time>'+market+'</span>';
+ }
+ return (timed?'<time class="event-time" datetime="'+esc(datetime)+'" aria-label="Orario evento: '+esc(b.time)+'"><span aria-hidden="true">◷</span>'+esc(b.time)+'</time>':'')+'<time datetime="'+esc(b.date)+'">'+esc(dateDisplay(b.date))+'</time>'+market;
+}
+function updateCountdowns(){
+ const now=Date.now();
+ for(const node of document.querySelectorAll('#entries [data-countdown]')){
+  const target=new Date(node.dataset.countdown).getTime(),label=countdownText(target,now);
+  if(node.textContent!==label)node.textContent=label;
+  node.classList.toggle('elapsed',target<=now);
+ }
+}
+let countdownTimer;
+function scheduleCountdowns(){
+ clearTimeout(countdownTimer);
+ updateCountdowns();
+ if(!document.hidden)countdownTimer=setTimeout(scheduleCountdowns,60000-Date.now()%60000+25);
+}
 function renderEntries(){
  const bs=selectJournalBets();updateJournalFilterStatus(bs);
  $('entries').innerHTML=bs.length?bs.map(b=>{
  const outcome=profit(b);
  const hasCountry=b.sport==='Calcio'&&countrySet.has(b.country);
  const marketShort=({ 'Doppia chance':'DC','Esito finale':'EF','Over/Under':'O/U','Gol/No goal':'G/NG','Risultato esatto':'RE' })[b.market]||b.market;
- return '<article class="entry '+esc(b.status)+'"><div class="entry-status-strip"><span aria-hidden="true">'+statusSymbol[b.status]+'</span><span>'+(b.status==='void'?'Rimborsata':esc(statusNames[b.status]))+'</span></div><div class="entry-head"><div class="entry-info"><div class="entry-title"><span class="entry-sport" role="img" aria-label="'+esc(b.sport)+'">'+(sportEmoji[b.sport]||'🏅')+'</span><strong>'+esc(b.name)+'</strong></div>'+(hasCountry?'<span class="country-meta"><span class="entry-country-flag" aria-hidden="true">'+countryFlag(b.country)+'</span><strong>'+esc(countryName(b.country))+'</strong></span>':'')+'</div><div class="entry-date">'+(validEventTime(b.time)?'<time class="event-time" datetime="'+esc(b.date+'T'+b.time)+'" aria-label="Orario evento: '+esc(b.time)+'"><span aria-hidden="true">◷</span>'+esc(b.time)+'</time>':'')+'<time datetime="'+esc(b.date)+'">'+dateDisplay(b.date)+'</time>'+(b.market?' · <abbr title="'+esc(b.market)+'" aria-label="'+esc(b.market)+'">'+esc(marketShort)+'</abbr>':'')+'</div></div><div class="entry-finance"><span class="entry-stake">'+money(b.stake)+' · Quota '+fmt(b.odds)+'</span><strong class="entry-profit '+cls(outcome)+'">'+(b.status==='pending'?'—':(outcome>0?'+':'')+money(outcome))+'</strong></div><div class="actions '+(b.status==='pending'?'':'settled')+'">'+(b.status==='pending'?'<button class="btn small success" data-act="win" data-id="'+b.id+'">✓ Vinta</button><button class="btn small loss" data-act="loss" data-id="'+b.id+'">× Persa</button><button class="btn small refund-action" data-act="void" data-id="'+b.id+'"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 3 6.7M3 4v7h7"/></svg><span>Rimborso</span></button>':'')+'<button class="btn small secondary icon-action" data-act="edit" data-id="'+b.id+'" aria-label="Modifica scommessa" title="Modifica scommessa"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/></svg></button><button class="btn small danger icon-action" data-act="delete" data-id="'+b.id+'" aria-label="Elimina scommessa" title="Elimina scommessa"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V3h8v3M5 6l1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div></article>'
+ return '<article class="entry '+esc(b.status)+'"><div class="entry-status-strip"><span aria-hidden="true">'+statusSymbol[b.status]+'</span><span>'+(b.status==='void'?'Rimborsata':esc(statusNames[b.status]))+'</span></div><div class="entry-head"><div class="entry-info"><div class="entry-title"><span class="entry-sport" role="img" aria-label="'+esc(b.sport)+'">'+(sportEmoji[b.sport]||'🏅')+'</span><strong>'+esc(b.name)+'</strong></div>'+(hasCountry?'<span class="country-meta"><span class="entry-country-flag" aria-hidden="true">'+countryFlag(b.country)+'</span><strong>'+esc(countryName(b.country))+'</strong></span>':'')+'</div><div class="entry-date">'+eventScheduleHTML(b,marketShort)+'</div></div><div class="entry-finance"><span class="entry-stake">'+money(b.stake)+' · Quota '+fmt(b.odds)+'</span><strong class="entry-profit '+cls(outcome)+'">'+(b.status==='pending'?'—':(outcome>0?'+':'')+money(outcome))+'</strong></div><div class="actions '+(b.status==='pending'?'':'settled')+'">'+(b.status==='pending'?'<button class="btn small success" data-act="win" data-id="'+b.id+'">✓ Vinta</button><button class="btn small loss" data-act="loss" data-id="'+b.id+'">× Persa</button><button class="btn small refund-action" data-act="void" data-id="'+b.id+'"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 3 6.7M3 4v7h7"/></svg><span>Rimborso</span></button>':'')+'<button class="btn small secondary icon-action" data-act="edit" data-id="'+b.id+'" aria-label="Modifica scommessa" title="Modifica scommessa"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/></svg></button><button class="btn small danger icon-action" data-act="delete" data-id="'+b.id+'" aria-label="Elimina scommessa" title="Elimina scommessa"><svg class="entry-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V3h8v3M5 6l1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div></article>'
  }).join(''):'<div class="empty">'+(data.bets.length?'Nessuna scommessa corrisponde ai filtri.':'Nessuna scommessa da mostrare. Tocca + per aggiungerne una.')+'</div>'
 }
 $('entries').onclick=e=>{const btn=e.target.closest('[data-act]');if(!btn)return;const {act,id:key}=btn.dataset;if(act==='edit')openBet(data.bets.find(b=>b.id===key));else if(act==='delete')deleteBet(key);else setStatus(key,act)};
@@ -221,4 +252,4 @@ function localBackup(){try{const b=JSON.parse(localStorage.getItem('betlog-backu
 function renderBackup(){const b=localBackup();$('restoreBtn').disabled=!b;$('backupInfo').textContent=b?'Ultimo backup locale: '+new Date(b.savedAt).toLocaleString('it-IT')+' · '+b.bets.length+' scommesse':'Nessun backup locale creato. Il backup locale rimane sul dispositivo; esporta il file per conservarlo altrove.'}
 function createBackup(){try{localStorage.setItem('betlog-backup-v1',JSON.stringify(backupPayload()));renderBackup();notify('Backup locale creato')}catch(e){notify('Non è stato possibile creare il backup')}}
 function restoreBackup(){const b=localBackup();if(!b)return;if(!confirm('Sostituire tutti i dati attuali con il backup locale?'))return;data=migrate(b);if(['light','dark'].includes(b.theme))applyTheme(b.theme);lastCycle=null;$('cycleResult').innerHTML='';save('Backup locale ripristinato')}
-renderBackup();renderAll();
+renderBackup();renderAll();scheduleCountdowns();document.addEventListener('visibilitychange',scheduleCountdowns);window.addEventListener('pageshow',scheduleCountdowns);
